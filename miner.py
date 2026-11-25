@@ -56,7 +56,7 @@ DEFAULTS = {
     "pool_workers": [],               # worker names the pool knows about but this miner does not
                                       # drive — a NerdMiner, someone else's rig on your address.
                                       # Anything listed here shows up in the dashboard too.
-    "axeos_devices": [],              # Bitaxe & friends on your network, e.g. ["192.168.31.97"].
+    "axeos_devices": [],              # Bitaxe & friends on your network, e.g. ["192.168.1.50"].
                                       # They mine on their own; we only read their status so the
                                       # whole fleet shows up in one dashboard.
 }
