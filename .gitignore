@@ -11,3 +11,6 @@ CLAUDE.md
 ZADANIE.md
 .claude/
 config.backup.json
+
+# lokalne identifikatory zariadeni (MAC, seriove cisla) - nikdy do gitu
+*.local.md
