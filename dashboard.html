@@ -177,7 +177,9 @@
     .j-usd{font-size:17px}
     .reels{gap:4px}
     .reel{width:34px; height:46px; font-size:21px}
-    th,td{padding:7px 8px; font-size:13px}
+    th,td{padding:7px 5px; font-size:12px; letter-spacing:0}
+    td.num, th.num, td.st-ok{white-space:nowrap}
+    .stx{display:none}                               /* status: just ● and °C */
     th:nth-child(2), td:nth-child(2){display:none}   /* hide the Port column */
     .t-value{font-size:22px}
     .meter-labels .r span{font-size:18px !important}
@@ -362,7 +364,7 @@ const colFor = (name, i) => name.startsWith("CPU") ? CPU_COL
   : name.startsWith("Browser") ? BROWSER_COL(name)
   : name.endsWith("(via pool)") ? POOL_COL : COLS[i % COLS.length];
 const fmt = (x, d=2) => x.toLocaleString("en-US", {minimumFractionDigits:d, maximumFractionDigits:d});
-const fmtRate = hs => hs>=1e9 ? fmt(hs/1e9,2)+" GH/s" : hs>=1e6 ? fmt(hs/1e6,2)+" MH/s" :
+const fmtRate = hs => hs>=1e12 ? fmt(hs/1e12,2)+" TH/s" : hs>=1e9 ? fmt(hs/1e9,2)+" GH/s" : hs>=1e6 ? fmt(hs/1e6,2)+" MH/s" :
                       hs>=1e3 ? fmt(hs/1e3,1)+" kH/s" : fmt(hs,0)+" H/s";
 const fmtDiff = d => d>=1e12?fmt(d/1e12,2)+" T" : d>=1e9?fmt(d/1e9,2)+" G" :
                      d>=1e6?fmt(d/1e6,2)+" M" : d>=1e3?fmt(d/1e3,2)+" k" : fmt(d,0);
@@ -450,7 +452,7 @@ function render(st){
   const tb = document.getElementById("fleetBody");
   tb.innerHTML = st.devices.map((d,i)=>`<tr>
       <td><span class="chip" style="background:${colFor(d.name,i)}"></span>${d.name}</td>
-      <td>${d.port}</td><td class="st-ok">● in the game${d.temp ? ` · ${d.temp} °C` : ""}</td>
+      <td>${d.port}</td><td class="st-ok">● <span class="stx">in the game</span>${d.temp ? `<span class="stx"> · </span>${d.temp} °C` : ""}</td>
       <td class="num">${fmtRate(d.hs)}</td><td class="num">${d.shares ?? "&#8212;"}</td></tr>`).join("")
     || `<tr><td colspan="5" class="st-err">no machine connected — plug a stick in (or enable cpu_mining in config.json)</td></tr>`;
   document.getElementById("legend").innerHTML = st.devices.map((d,i)=>
