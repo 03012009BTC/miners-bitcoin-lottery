@@ -348,13 +348,17 @@ const COLS = ["#1ea452", "#2790c4", "#7a9a2f"];   // sticks; orange stays the Ja
 const CPU_COL = "#8a8a8a";
 // color follows the device, not its position: sticks take the fixed palette, the CPU is always grey
 const BITAXE_COL = "#8b5cf6";
+// a second, third... Bitaxe ("(bitaxe2)") gets its own shade so two lines never look like one
+const BITAXE_COLS = [BITAXE_COL, "#e879f9", "#a5b4fc"];
+const bitaxeCol = name => { const m = name.match(/(\d+)\)$/);
+  return BITAXE_COLS[(m ? +m[1] - 1 : 0) % BITAXE_COLS.length]; };
 const POOL_COL = "#3aa0a0";
 // phones and tablets get their own colours: positional ones collided with the
 // Jalapeno's orange or a stick's blue as soon as a browser joined the game
 const BROWSER_COL = name => name.includes("iOS") ? "#d9534f" : "#d0508a";
 const colFor = (name, i) => name.startsWith("CPU") ? CPU_COL
   : name.startsWith("Jalapeno") ? "#b57a00"
-  : name.startsWith("Bitaxe") ? BITAXE_COL
+  : name.startsWith("Bitaxe") ? bitaxeCol(name)
   : name.startsWith("Browser") ? BROWSER_COL(name)
   : name.endsWith("(via pool)") ? POOL_COL : COLS[i % COLS.length];
 const fmt = (x, d=2) => x.toLocaleString("en-US", {minimumFractionDigits:d, maximumFractionDigits:d});
@@ -468,7 +472,7 @@ function render(st){
     }
   }
 
-  samples.push({t: Date.now(), g: st.devices.map(d=>d.hs)});
+  samples.push({t: Date.now(), m: Object.fromEntries(st.devices.map(d=>[d.name, d.hs]))});
   while (samples.length && samples[0].t < Date.now() - 3660e3) samples.shift();
   drawChart(st.devices);
 }
@@ -477,12 +481,13 @@ function render(st){
 const svg = document.getElementById("chart"), tip = document.getElementById("tip");
 const W=1040, H=210, L=46, R=110, T=22, B=24;   // T leaves room for the unit above the axis
 let chartData = [], chartNames = [];
-function seriesData(n){
-  const now = Date.now(), out = Array.from({length:n}, ()=>Array(60).fill(null));
+// samples are keyed by device name, so a machine joining or leaving never shifts the others' lines
+function seriesData(names){
+  const now = Date.now(), out = names.map(()=>Array(60).fill(null));
   for (const s of samples){
     const idx = 59 - Math.floor((now - s.t)/60000); if (idx < 0) continue;
-    s.g.forEach((v,d)=>{ if (d<n){ const a = out[d];
-      a[idx] = a[idx]===null ? v : (a[idx]+v)/2; }});
+    names.forEach((nm,d)=>{ const v = s.m[nm]; if (v === undefined) return;
+      const a = out[d]; a[idx] = a[idx]===null ? v : (a[idx]+v)/2; });
   }
   out.forEach(a=>{ let last = 0;
     for (let i=0;i<60;i++){ if (a[i]===null) a[i]=last; else last=a[i]; }});
@@ -490,7 +495,7 @@ function seriesData(n){
 }
 function drawChart(devs){
   chartNames = devs.map(d=>d.name);
-  chartData = seriesData(devs.length);
+  chartData = seriesData(chartNames);
   // adaptive unit: GH/s for sticks, MH/s or kH/s when only a CPU is playing
   const umax = Math.max(1, ...chartData.flat());
   const [uf, un] = umax>=1e9 ? [1e9,"GH/s"] : umax>=1e6 ? [1e6,"MH/s"] :
@@ -775,7 +780,11 @@ document.getElementById("copyBtn").addEventListener("click", async ()=>{
   setTimeout(()=>{ btn.innerHTML = "&#10064; COPY"; }, 2200);
 });
 
-fetchStats(); setInterval(fetchStats, 2000);
+// prefill the chart with the miner's last hour (an older miner without /history.json just starts empty)
+fetch(API + "/history.json", {cache:"no-store"}).then(r=>r.ok ? r.json() : [])
+  .then(h=>{ if (Array.isArray(h)) samples.unshift(...h.filter(s=>s && s.m)); })
+  .catch(()=>{})
+  .finally(()=>{ fetchStats(); setInterval(fetchStats, 2000); });
 fetchChain(); setInterval(fetchChain, 30000);
 fetchPrice(); setInterval(fetchPrice, 60000);
 setInterval(fuseTick, 1000);

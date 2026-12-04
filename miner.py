@@ -135,6 +135,10 @@ def _lan_ip() -> str:
 # the miner thread writes STATS, the dashboard threads read it — serialising a
 # dict while another thread edits it can raise or hand out a half-built list
 STATS_LOCK = threading.Lock()
+# Last hour of per-device rates, sampled every 30 s, so a freshly opened
+# dashboard draws the whole chart instead of starting from a flat zero line.
+HISTORY: deque = deque(maxlen=125)          # [{t: ms, m: {name: hs}}]
+HISTORY_EVERY = 30
 STATS = {
     "start": time.time(),
     "lan": _lan_ip(), "port": DASHBOARD_PORT,
@@ -259,6 +263,10 @@ class _DashHandler(BaseHTTPRequestHandler):
         if path == "/stats.json":
             with STATS_LOCK:
                 body = json.dumps(STATS).encode()
+            ctype = "application/json"
+        elif path == "/history.json":
+            with STATS_LOCK:
+                body = json.dumps(list(HISTORY)).encode()
             ctype = "application/json"
         elif path == "/icon.svg":
             body, ctype = ICON_SVG, "image/svg+xml"
@@ -1340,6 +1348,9 @@ def run_session(rig: CpuRig | None) -> None:
                 STATS["devices"] = devices
                 STATS["accepted"] = accepted
                 STATS["rejected"] = rejected
+                now_ms = int(time.time() * 1000)
+                if not HISTORY or now_ms - HISTORY[-1]["t"] >= HISTORY_EVERY * 1000:
+                    HISTORY.append({"t": now_ms, "m": {d["name"]: d["hs"] for d in devices}})
             if len(seen) > 4000:
                 seen.clear()   # old jobs never come back; no need to keep the memory
             if time.time() - last_status > 60:
